@@ -475,3 +475,35 @@ test('senhas: admin redefine direto e troca a própria', async () => {
   assert.equal(rejected.data.status, 'recusado');
   assert.equal((await api('POST', `/api/v1/admin/password-resets/${reqRow.id}/approve`, { token: admin, body: {} })).status, 409);
 });
+
+test('admin realoca missão e vê telefone/posição do Operador', async () => {
+  setAllOffline();
+  const client = await makeUser('cliente');
+  const op1 = await makeUser('operador', { online: true });
+  const op2 = await makeUser('operador', { online: true });
+  const admin = await adminLogin();
+  const created = await api('POST', '/api/v1/missions', { token: client.token, body: missionBody() });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const mid = created.data.id;
+  // cliente não realoca; admin realoca pra op2
+  assert.equal((await api('POST', `/api/v1/admin/missions/${mid}/reassign`, {
+    token: client.token, body: { operatorId: op2.id },
+  })).status, 403);
+  const moved = await api('POST', `/api/v1/admin/missions/${mid}/reassign`, {
+    token: admin, body: { operatorId: op2.id },
+  });
+  assert.equal(moved.status, 200, JSON.stringify(moved.data));
+  assert.equal(moved.data.status, 'aceita');
+  assert.equal(moved.data.operator.id, op2.id);
+  assert.ok(moved.data.operator.phone, 'admin vê telefone do Operador');
+  assert.equal(moved.data.operator.lat, -25.4284);
+  // cliente NÃO vê telefone/posição do Operador
+  const clientView = await api('GET', `/api/v1/missions/${mid}`, { token: client.token });
+  assert.equal(clientView.data.operator.phone, undefined);
+  assert.equal(clientView.data.operator.lat, undefined);
+  // missão encerrada não realoca
+  await api('POST', `/api/v1/missions/${mid}/cancel`, { token: admin, body: {} });
+  assert.equal((await api('POST', `/api/v1/admin/missions/${mid}/reassign`, {
+    token: admin, body: { operatorId: op1.id },
+  })).status, 409);
+});

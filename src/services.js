@@ -76,7 +76,9 @@ export function createServices(db, nowFn = () => new Date()) {
     const base = {
       id: m.id, code: m.code, category: m.category, urgent: !!m.urgent, status: m.status,
       company: company ? { id: company.id, name: company.name, score: company.score, band: bandOf(company.score) } : null,
-      operator: operator ? { id: operator.id, name: operator.name, score: operator.score, band: bandOf(operator.score), vehicle: operator.vehicle } : null,
+      operator: operator ? { id: operator.id, name: operator.name, score: operator.score, band: bandOf(operator.score), vehicle: operator.vehicle,
+        // Telefone e posicao do Operador: so o admin ve (painel de controle).
+        ...(viewer.role === 'admin' ? { phone: operator.phone, lat: operator.lat, lng: operator.lng } : {}) } : null,
       pickup: { address: m.pickup_address, lat: m.pickup_lat, lng: m.pickup_lng },
       dropoff: { address: m.dropoff_address, lat: m.dropoff_lat, lng: m.dropoff_lng },
       stops: JSON.parse(m.stops), km: m.km, obs: m.obs, deadlineAt: m.deadline_at,
@@ -611,6 +613,25 @@ export function createServices(db, nowFn = () => new Date()) {
     });
   }
 
+  // Admin realoca/atribui a missao pra outro Operador (painel de controle).
+  function reassignMission(admin, missionId, operatorId) {
+    return tx(db, () => {
+      const mission = getMission(missionId);
+      if (!mission) throw notFound('Missão não encontrada');
+      if (['entregue', 'cancelada'].includes(mission.status)) throw conflict('Missão já encerrada');
+      const operator = getUser(operatorId);
+      if (!operator || operator.role !== 'operador') throw notFound('Operador não encontrado');
+      if (operator.status !== 'aprovado') throw conflict('Operador não está aprovado/ativo');
+      const prev = mission.operator_id ? getUser(mission.operator_id) : null;
+      db.prepare("UPDATE offers SET status = 'cancelada' WHERE mission_id = ? AND status = 'ativa'").run(missionId);
+      db.prepare("UPDATE missions SET operator_id = ?, status = 'aceita', accepted_at = COALESCE(accepted_at, ?), updated_at = ? WHERE id = ?")
+        .run(operatorId, nowIso(), nowIso(), missionId);
+      logEvent('missao.realocada', admin.id, 'missao', missionId,
+        `Realocada pelo admin${prev ? ` de ${prev.name}` : ''} pra ${operator.name}`);
+      return missionView(getMission(missionId), admin);
+    });
+  }
+
   function rate(actor, missionId, { stars, reasons, comment }) {
     if (![1, 2, 3, 4, 5].includes(stars)) throw badRequest('stars deve ser de 1 a 5');
     if (!Array.isArray(reasons) || reasons.length < 1) throw badRequest('Escolha pelo menos um motivo');
@@ -1039,7 +1060,7 @@ export function createServices(db, nowFn = () => new Date()) {
     logEvent, applyScore, publicUser, missionView, assertMissionAccess, getUser, getCompany, getMission,
     register, login, authenticate, logout, seedAdmin, setUserStatus, registerOccurrence,
     changeOwnPassword, adminResetPassword, requestPasswordReset, listPasswordResets, resolvePasswordReset,
-    createMission, listOffers, acceptMission, refuseMission, transition, addProof, cancelMission,
+    createMission, listOffers, acceptMission, refuseMission, transition, addProof, cancelMission, reassignMission,
     rate, ratingsReceived, setPresence, createDedicated, listDedicatedAvailable, acceptDedicated,
     refuseDedicated, cancelDedicated, completeDedicated, dedicatedView,
     postMissionMessage, listMissionMessages, createSupportThread, supportThreadAccess,

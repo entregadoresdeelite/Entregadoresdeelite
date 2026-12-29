@@ -180,6 +180,11 @@ export function createApp({ dbPath = ':memory:', now = () => new Date() } = {}) 
     const body = await readBody(req);
     send(res, 200, svc.cancelMission(user, id, body.reason));
   });
+  route('POST', '/api/v1/admin/missions/:id/reassign', async (req, res, { id }) => {
+    const { user } = auth(req, ['admin']);
+    const body = await readBody(req);
+    send(res, 200, svc.reassignMission(user, id, body.operatorId));
+  });
   route('POST', '/api/v1/missions/:id/rate', async (req, res, { id }) => {
     const { user } = auth(req, ['cliente', 'operador']);
     send(res, 201, svc.rate(user, id, await readBody(req)));

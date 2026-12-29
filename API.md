@@ -44,3 +44,4 @@ Valores em **centavos**. Operador só vê o líquido dele; cliente só o total d
 - `POST /admin/billing/close` `{periodStart, periodEnd}` · `POST /admin/billing/invoices/:id/paid`
 - `POST /admin/payouts/close` `{periodStart, periodEnd}` · `POST /admin/payouts/:id/paid`
 - `POST /admin/sweep` — força a varredura (expirações/atraso/purga; roda sozinha a cada 1s)
+- `POST /admin/missions/:id/reassign` `{operatorId}` — admin realoca/atribui a missão pra outro Operador aprovado (registrado no dossiê); na visão do admin, `operator` traz `phone`/`lat`/`lng` (cliente/Operador não veem)
