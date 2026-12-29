@@ -1,0 +1,102 @@
+openapi: 3.0.3
+info: {title: Entregadores de Elite API, version: 1.0.0, description: 'Contrato gerado das rotas reais. Detalhes em API.md.'}
+servers: [{url: /}]
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+security: [{bearer: []}]
+paths:
+  /api/v1/admin/billing/close:
+    post: {summary: 'POST /api/v1/admin/billing/close', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/admin/billing/invoices/{id}/paid:
+    post: {summary: 'POST /api/v1/admin/billing/invoices/{id}/paid', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/admin/config:
+    get: {summary: 'GET /api/v1/admin/config', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+    patch: {summary: 'PATCH /api/v1/admin/config', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/admin/dashboard:
+    get: {summary: 'GET /api/v1/admin/dashboard', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/admin/events:
+    get: {summary: 'GET /api/v1/admin/events', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/admin/occurrences:
+    post: {summary: 'POST /api/v1/admin/occurrences', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/admin/payouts/close:
+    post: {summary: 'POST /api/v1/admin/payouts/close', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/admin/payouts/{id}/paid:
+    post: {summary: 'POST /api/v1/admin/payouts/{id}/paid', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/admin/sweep:
+    post: {summary: 'POST /api/v1/admin/sweep', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/admin/users:
+    get: {summary: 'GET /api/v1/admin/users', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/auth/login:
+    post: {summary: 'POST /api/v1/auth/login', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/auth/logout:
+    post: {summary: 'POST /api/v1/auth/logout', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/auth/register:
+    post: {summary: 'POST /api/v1/auth/register', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/billing/invoices:
+    get: {summary: 'GET /api/v1/billing/invoices', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/dedicated:
+    get: {summary: 'GET /api/v1/dedicated', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+    post: {summary: 'POST /api/v1/dedicated', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/dedicated/available:
+    get: {summary: 'GET /api/v1/dedicated/available', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/dedicated/{id}/accept:
+    post: {summary: 'POST /api/v1/dedicated/{id}/accept', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/dedicated/{id}/cancel:
+    post: {summary: 'POST /api/v1/dedicated/{id}/cancel', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/dedicated/{id}/complete:
+    post: {summary: 'POST /api/v1/dedicated/{id}/complete', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/dedicated/{id}/refuse:
+    post: {summary: 'POST /api/v1/dedicated/{id}/refuse', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/me:
+    get: {summary: 'GET /api/v1/me', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/me/earnings:
+    get: {summary: 'GET /api/v1/me/earnings', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/me/presence:
+    patch: {summary: 'PATCH /api/v1/me/presence', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/me/ratings:
+    get: {summary: 'GET /api/v1/me/ratings', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/me/score:
+    get: {summary: 'GET /api/v1/me/score', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions:
+    get: {summary: 'GET /api/v1/missions', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+    post: {summary: 'POST /api/v1/missions', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}:
+    get: {summary: 'GET /api/v1/missions/{id}', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/accept:
+    post: {summary: 'POST /api/v1/missions/{id}/accept', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/arrived-customer:
+    post: {summary: 'POST /api/v1/missions/{id}/arrived-customer', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/arrived-pickup:
+    post: {summary: 'POST /api/v1/missions/{id}/arrived-pickup', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/cancel:
+    post: {summary: 'POST /api/v1/missions/{id}/cancel', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/delivered:
+    post: {summary: 'POST /api/v1/missions/{id}/delivered', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/messages:
+    get: {summary: 'GET /api/v1/missions/{id}/messages', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+    post: {summary: 'POST /api/v1/missions/{id}/messages', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/picked-up:
+    post: {summary: 'POST /api/v1/missions/{id}/picked-up', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/proof:
+    post: {summary: 'POST /api/v1/missions/{id}/proof', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/rate:
+    post: {summary: 'POST /api/v1/missions/{id}/rate', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/refuse:
+    post: {summary: 'POST /api/v1/missions/{id}/refuse', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/missions/{id}/tracking:
+    post: {summary: 'POST /api/v1/missions/{id}/tracking', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/offers:
+    get: {summary: 'GET /api/v1/offers', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/support/threads:
+    get: {summary: 'GET /api/v1/support/threads', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+    post: {summary: 'POST /api/v1/support/threads', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/support/threads/{id}/close:
+    post: {summary: 'POST /api/v1/support/threads/{id}/close', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /api/v1/support/threads/{id}/messages:
+    get: {summary: 'GET /api/v1/support/threads/{id}/messages', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+    post: {summary: 'POST /api/v1/support/threads/{id}/messages', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /health:
+    get: {summary: 'GET /health', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
+  /rastreio/{token}:
+    get: {summary: 'GET /rastreio/{token}', responses: {'200': {description: OK}, '400': {description: Erro de validação}, '401': {description: Não autenticado}, '403': {description: Sem permissão}, '404': {description: Não encontrado}, '409': {description: Conflito de estado}}}
