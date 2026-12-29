@@ -4,7 +4,7 @@ import { getConfig, tx } from './db.js';
 import {
   ApiError, badRequest, forbidden, notFound, conflict,
   newId, iso, addSeconds, addMinutes, addDays, parseDate,
-  hashPassword, verifyPassword, newToken, hashToken, sha256,
+  hashPassword, verifyPassword, temporaryPassword, newToken, hashToken, sha256,
   clampScore, round2, nextMondayMidnight,
 } from './util.js';
 import {
@@ -64,6 +64,7 @@ export function createServices(db, nowFn = () => new Date()) {
       score: u.role === 'cliente' && company ? company.score : u.score,
       band: bandOf(u.role === 'cliente' && company ? company.score : u.score),
       online: !!u.online, pausedUntil: u.paused_until,
+      mustChangePassword: !!u.must_change_password,
       company: company ? { id: company.id, name: company.name, score: company.score, band: bandOf(company.score) } : null,
       createdAt: u.created_at,
     };
@@ -177,6 +178,108 @@ export function createServices(db, nowFn = () => new Date()) {
     ).run(id, name, String(email).toLowerCase(), hashPassword(password), nowIso(), nowIso());
     logEvent('usuario.admin_criado', id, 'usuario', id, 'Admin inicial criado por variável de ambiente');
     return getUser(id);
+  }
+
+  // ---------- senhas: trocar, redefinir, esqueci ----------
+  // Senha nunca em texto puro: só hash scrypt. Temporária aparece UMA vez
+  // na resposta pro admin repassar; no banco e no registro, nada dela.
+  function assertPasswordStrength(password) {
+    if (String(password || '').length < 8) throw badRequest('Senha precisa de pelo menos 8 caracteres');
+  }
+  function setPassword(userId, password, mustChange) {
+    db.prepare('UPDATE users SET password_hash = ?, must_change_password = ?, updated_at = ? WHERE id = ?')
+      .run(hashPassword(password), mustChange ? 1 : 0, nowIso(), userId);
+  }
+  function revokeSessions(userId, exceptTokenHash = null) {
+    if (exceptTokenHash) {
+      db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND token_hash != ?')
+        .run(nowIso(), userId, exceptTokenHash);
+    } else {
+      db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(nowIso(), userId);
+    }
+  }
+
+  // Qualquer papel troca a própria senha (admin incluso), confirmando a atual.
+  function changeOwnPassword(user, token, { currentPassword, newPassword } = {}) {
+    if (!verifyPassword(currentPassword || '', user.password_hash)) {
+      throw new ApiError(401, 'invalid_credentials', 'Senha atual incorreta');
+    }
+    assertPasswordStrength(newPassword);
+    if (verifyPassword(newPassword, user.password_hash)) throw badRequest('A senha nova precisa ser diferente da atual');
+    return tx(db, () => {
+      setPassword(user.id, newPassword, false);
+      revokeSessions(user.id, token ? hashToken(token) : null);
+      logEvent('usuario.senha_alterada', user.id, 'usuario', user.id, 'Senha alterada pelo próprio usuário');
+      return { ok: true, user: publicUser(getUser(user.id)) };
+    });
+  }
+
+  // Admin cria/redefine senha de cliente ou Operador. Sem newPassword,
+  // gera temporária (retornada uma única vez). Troca obrigatória no
+  // próximo login e sessões antigas caem na hora.
+  function adminResetPassword(admin, userId, { newPassword } = {}) {
+    const user = getUser(userId);
+    if (!user) throw notFound('Usuário não encontrado');
+    if (user.role === 'admin') throw forbidden('Senha de admin só muda em "alterar minha senha", com a senha atual');
+    const generated = !newPassword;
+    const password = generated ? temporaryPassword() : newPassword;
+    assertPasswordStrength(password);
+    return tx(db, () => {
+      setPassword(userId, password, true);
+      revokeSessions(userId);
+      db.prepare("UPDATE password_reset_requests SET status = 'aprovado', resolved_at = ?, resolved_by = ? WHERE user_id = ? AND status = 'pendente'")
+        .run(nowIso(), admin.id, userId);
+      logEvent('usuario.senha_redefinida_admin', admin.id, 'usuario', userId,
+        generated ? 'Admin gerou senha temporária' : 'Admin definiu nova senha');
+      return { ok: true, user: publicUser(getUser(userId)), ...(generated ? { temporaryPassword: password } : {}) };
+    });
+  }
+
+  // "Esqueci minha senha" sem e-mail ainda: o pedido cai pro admin, que
+  // aprova gerando temporária e repassa (ex.: WhatsApp). Resposta é
+  // sempre a mesma, exista a conta ou não (não vaza quem é cadastrado).
+  function requestPasswordReset(email) {
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').toLowerCase());
+    if (user && user.role !== 'admin' && user.status === 'aprovado') {
+      const pending = db.prepare(
+        "SELECT id FROM password_reset_requests WHERE user_id = ? AND status = 'pendente'").get(user.id);
+      if (!pending) {
+        const id = newId();
+        db.prepare('INSERT INTO password_reset_requests (id, user_id, created_at) VALUES (?,?,?)')
+          .run(id, user.id, nowIso());
+        logEvent('usuario.senha_pedido', user.id, 'usuario', user.id, 'Pedido de redefinição de senha aguardando admin');
+      }
+    }
+    return { ok: true, message: 'Se o e-mail estiver cadastrado, o admin recebeu o pedido e vai te passar uma senha temporária.' };
+  }
+
+  function listPasswordResets(status = 'pendente') {
+    const rows = db.prepare(
+      'SELECT * FROM password_reset_requests WHERE status = ? ORDER BY created_at DESC LIMIT 200').all(status);
+    return rows.map((r) => {
+      const u = getUser(r.user_id);
+      return {
+        id: r.id, status: r.status, createdAt: r.created_at,
+        resolvedAt: r.resolved_at,
+        user: u ? { id: u.id, name: u.name, email: u.email, role: u.role, phone: u.phone } : null,
+      };
+    });
+  }
+
+  function resolvePasswordReset(admin, requestId, approve) {
+    const req = db.prepare('SELECT * FROM password_reset_requests WHERE id = ?').get(requestId);
+    if (!req) throw notFound('Pedido não encontrado');
+    if (req.status !== 'pendente') throw conflict('Pedido já resolvido');
+    if (!approve) {
+      return tx(db, () => {
+        db.prepare("UPDATE password_reset_requests SET status = 'recusado', resolved_at = ?, resolved_by = ? WHERE id = ?")
+          .run(nowIso(), admin.id, requestId);
+        logEvent('usuario.senha_pedido_recusado', admin.id, 'usuario', req.user_id, 'Admin recusou o pedido de redefinição');
+        return { ok: true, status: 'recusado' };
+      });
+    }
+    // Aprovar = gerar temporária (adminResetPassword fecha os pedidos pendentes).
+    return { ...adminResetPassword(admin, req.user_id, {}), status: 'aprovado' };
   }
 
   // ---------- admin: pessoas ----------
@@ -935,6 +1038,7 @@ export function createServices(db, nowFn = () => new Date()) {
   return {
     logEvent, applyScore, publicUser, missionView, assertMissionAccess, getUser, getCompany, getMission,
     register, login, authenticate, logout, seedAdmin, setUserStatus, registerOccurrence,
+    changeOwnPassword, adminResetPassword, requestPasswordReset, listPasswordResets, resolvePasswordReset,
     createMission, listOffers, acceptMission, refuseMission, transition, addProof, cancelMission,
     rate, ratingsReceived, setPresence, createDedicated, listDedicatedAvailable, acceptDedicated,
     refuseDedicated, cancelDedicated, completeDedicated, dedicatedView,

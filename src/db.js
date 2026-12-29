@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS users (
   online INTEGER NOT NULL DEFAULT 0,
   lat REAL, lng REAL,
   paused_until TEXT,
+  must_change_password INTEGER NOT NULL DEFAULT 0,
   pause_stage INTEGER NOT NULL DEFAULT 0,
   refuse_streak INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
@@ -241,6 +242,15 @@ CREATE TABLE IF NOT EXISTS events (
   data TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente','aprovado','recusado')),
+  created_at TEXT NOT NULL,
+  resolved_at TEXT,
+  resolved_by TEXT REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_status ON password_reset_requests(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_missions_status ON missions(status);
 CREATE INDEX IF NOT EXISTS idx_missions_company ON missions(company_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_missions_operator ON missions(operator_id, created_at DESC);
@@ -259,6 +269,11 @@ export function openDb(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  // Migração de bancos criados antes da redefinição de senha (v1.83).
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userCols.includes('must_change_password')) {
+    db.exec('ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0');
+  }
   const row = db.prepare('SELECT data FROM config WHERE id = 1').get();
   if (!row) {
     db.prepare('INSERT INTO config (id, data) VALUES (1, ?)').run(JSON.stringify(DEFAULT_CONFIG));

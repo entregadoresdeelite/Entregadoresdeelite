@@ -63,6 +63,12 @@ export const newToken = (bytes = 32) => randomBytes(bytes).toString('base64url')
 export const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex');
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
+// Senha temporária legível (sem caracteres que confundem: 0/O, 1/l/I).
+export function temporaryPassword(length = 10) {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  return [...randomBytes(length)].map((b) => alphabet[b % alphabet.length]).join('');
+}
+
 // Distância em km entre dois pontos (haversine) — desempate da escadinha.
 export function distanceKm(a, b) {
   if (!a || !b || a.lat == null || b.lat == null) return Infinity;

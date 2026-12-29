@@ -385,3 +385,93 @@ test('rastreio expirado e dashboard do admin', async () => {
   const health = await api('GET', '/health');
   assert.equal(health.data.ok, true);
 });
+
+test('senhas: esqueci -> admin aprova -> temporária -> troca obrigatória', async () => {
+  const op = await makeUser('operador');
+  // resposta genérica: e-mail inexistente responde igual (não vaza cadastro)
+  const ghost = await api('POST', '/api/v1/auth/forgot-password', { body: { email: 'ninguem@elite.test' } });
+  assert.equal(ghost.status, 200);
+  const ask = await api('POST', '/api/v1/auth/forgot-password', { body: { email: op.email } });
+  assert.equal(ask.status, 200);
+  assert.equal(ask.data.message, ghost.data.message);
+  // pedir de novo não duplica o pedido pendente
+  await api('POST', '/api/v1/auth/forgot-password', { body: { email: op.email } });
+  const admin = await adminLogin();
+  const pending = await api('GET', '/api/v1/admin/password-resets', { token: admin });
+  const mine = pending.data.filter((r) => r.user && r.user.id === op.id);
+  assert.equal(mine.length, 1, 'um pedido pendente só');
+  // cliente/operador não acessa a fila do admin
+  assert.equal((await api('GET', '/api/v1/admin/password-resets', { token: op.token })).status, 403);
+  const approved = await api('POST', `/api/v1/admin/password-resets/${mine[0].id}/approve`, { token: admin, body: {} });
+  assert.equal(approved.status, 200, JSON.stringify(approved.data));
+  const temp = approved.data.temporaryPassword;
+  assert.ok(temp && temp.length >= 8, 'temporária gerada');
+  // senha antiga morreu e sessão antiga caiu
+  assert.equal((await api('POST', '/api/v1/auth/login', { body: { email: op.email, password: 'senha-forte-123' } })).status, 401);
+  assert.equal((await api('GET', '/api/v1/me', { token: op.token })).status, 401);
+  // temporária entra, mas só pra trocar a senha
+  const login = await api('POST', '/api/v1/auth/login', { body: { email: op.email, password: temp } });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.mustChangePassword, true);
+  const blocked = await api('GET', '/api/v1/missions', { token: login.data.token });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.data.error.code, 'password_change_required');
+  // trocar exige a atual certa e senha nova forte/diferente
+  assert.equal((await api('POST', '/api/v1/me/change-password', {
+    token: login.data.token, body: { currentPassword: 'errada-123', newPassword: 'nova-senha-456' },
+  })).status, 401);
+  assert.equal((await api('POST', '/api/v1/me/change-password', {
+    token: login.data.token, body: { currentPassword: temp, newPassword: 'curta' },
+  })).status, 400);
+  const changed = await api('POST', '/api/v1/me/change-password', {
+    token: login.data.token, body: { currentPassword: temp, newPassword: 'nova-senha-456' },
+  });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.data.user.mustChangePassword, false);
+  assert.equal((await api('GET', '/api/v1/missions', { token: login.data.token })).status, 200, 'liberado após trocar');
+  assert.equal((await api('POST', '/api/v1/auth/login', { body: { email: op.email, password: temp } })).status, 401, 'temporária não vale mais');
+  // banco e registro sem senha em texto puro
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(op.id);
+  assert.ok(row.password_hash.startsWith('scrypt:') && !row.password_hash.includes('nova-senha'));
+  const events = await api('GET', '/api/v1/admin/events?type=usuario.senha_redefinida_admin', { token: admin });
+  assert.ok(events.data.length >= 1);
+  assert.ok(!JSON.stringify(events.data).includes(temp), 'temporária fora do registro');
+});
+
+test('senhas: admin redefine direto e troca a própria', async () => {
+  const client = await makeUser('cliente');
+  const admin = await adminLogin();
+  // admin define a senha (sem temporária na resposta) e troca continua obrigatória
+  const set = await api('POST', `/api/v1/admin/users/${client.id}/reset-password`, {
+    token: admin, body: { newPassword: 'senha-do-admin-1' },
+  });
+  assert.equal(set.status, 200);
+  assert.equal(set.data.temporaryPassword, undefined);
+  const login = await api('POST', '/api/v1/auth/login', { body: { email: client.email, password: 'senha-do-admin-1' } });
+  assert.equal(login.data.user.mustChangePassword, true);
+  // admin não redefine senha de admin por essa rota
+  const meAdmin = await api('GET', '/api/v1/me', { token: admin });
+  assert.equal((await api('POST', `/api/v1/admin/users/${meAdmin.data.id}/reset-password`, {
+    token: admin, body: {},
+  })).status, 403);
+  // admin troca a própria com a atual (e volta pra não quebrar os outros testes)
+  const swap = await api('POST', '/api/v1/me/change-password', {
+    token: admin, body: { currentPassword: 'senha-admin-123', newPassword: 'senha-admin-999' },
+  });
+  assert.equal(swap.status, 200);
+  assert.equal((await api('POST', '/api/v1/auth/login', {
+    body: { email: 'admin@elite.test', password: 'senha-admin-123' },
+  })).status, 401);
+  const back = await api('POST', '/api/v1/me/change-password', {
+    token: admin, body: { currentPassword: 'senha-admin-999', newPassword: 'senha-admin-123' },
+  });
+  assert.equal(back.status, 200);
+  // recusar pedido fecha sem mexer na senha
+  await api('POST', '/api/v1/auth/forgot-password', { body: { email: client.email } });
+  const pending = await api('GET', '/api/v1/admin/password-resets', { token: admin });
+  const reqRow = pending.data.find((r) => r.user && r.user.id === client.id);
+  assert.ok(reqRow, 'pedido na fila');
+  const rejected = await api('POST', `/api/v1/admin/password-resets/${reqRow.id}/reject`, { token: admin, body: {} });
+  assert.equal(rejected.data.status, 'recusado');
+  assert.equal((await api('POST', `/api/v1/admin/password-resets/${reqRow.id}/approve`, { token: admin, body: {} })).status, 409);
+});

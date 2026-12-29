@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS users (
   online INTEGER NOT NULL DEFAULT 0,
   lat REAL, lng REAL,
   paused_until TEXT,
+  must_change_password INTEGER NOT NULL DEFAULT 0,
   pause_stage INTEGER NOT NULL DEFAULT 0,
   refuse_streak INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
@@ -229,3 +230,13 @@ CREATE INDEX IF NOT EXISTS idx_score_moves_subject ON score_moves(subject_type, 
 CREATE INDEX IF NOT EXISTS idx_wallet_user ON wallet_moves(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_mission ON messages(mission_id, created_at);
+
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente','aprovado','recusado')),
+  created_at TEXT NOT NULL,
+  resolved_at TEXT,
+  resolved_by TEXT REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_status ON password_reset_requests(status, created_at DESC);

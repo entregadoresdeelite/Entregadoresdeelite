@@ -54,6 +54,12 @@ export function createApp({ dbPath = ':memory:', now = () => new Date() } = {}) 
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
     const user = svc.authenticate(token);
     if (roles && !roles.includes(user.role)) throw forbidden('Papel sem acesso a esta rota');
+    // Senha temporária: antes de trocar, só /me, trocar senha e sair.
+    const path = new URL(req.url, 'http://localhost').pathname;
+    if (user.must_change_password &&
+        !['/api/v1/me', '/api/v1/me/change-password', '/api/v1/auth/logout'].includes(path)) {
+      throw new ApiError(403, 'password_change_required', 'Troque a senha temporária para continuar');
+    }
     return { user, token };
   }
 
@@ -86,6 +92,20 @@ export function createApp({ dbPath = ':memory:', now = () => new Date() } = {}) 
   route('POST', '/api/v1/auth/logout', async (req, res) => {
     const { token } = auth(req);
     send(res, 200, svc.logout(token));
+  });
+  route('POST', '/api/v1/auth/forgot-password', async (req, res) => {
+    const ip = req.socket.remoteAddress || 'local';
+    const attempts = loginAttempts.get('forgot:' + ip) || { count: 0, until: 0 };
+    if (attempts.until > Date.now()) throw new ApiError(429, 'rate_limited', 'Muitas tentativas. Aguarde um minuto.');
+    attempts.count += 1;
+    if (attempts.count >= 5) { attempts.until = Date.now() + 60000; attempts.count = 0; }
+    loginAttempts.set('forgot:' + ip, attempts);
+    const body = await readBody(req);
+    send(res, 200, svc.requestPasswordReset(body.email));
+  });
+  route('POST', '/api/v1/me/change-password', async (req, res) => {
+    const { user, token } = auth(req);
+    send(res, 200, svc.changeOwnPassword(user, token, await readBody(req)));
   });
   route('GET', '/api/v1/me', async (req, res) => {
     const { user } = auth(req);
@@ -262,6 +282,20 @@ export function createApp({ dbPath = ':memory:', now = () => new Date() } = {}) 
       send(res, 200, svc.setUserStatus(user, id, status, body.reason));
     });
   }
+  route('POST', '/api/v1/admin/users/:id/reset-password', async (req, res, { id }) => {
+    const { user } = auth(req, ['admin']);
+    send(res, 200, svc.adminResetPassword(user, id, await readBody(req)));
+  });
+  route('GET', '/api/v1/admin/password-resets', async (req, res, params, url) => {
+    auth(req, ['admin']);
+    send(res, 200, svc.listPasswordResets(url.searchParams.get('status') || 'pendente'));
+  });
+  for (const [action, approve] of [['approve', true], ['reject', false]]) {
+    route('POST', `/api/v1/admin/password-resets/:id/${action}`, async (req, res, { id }) => {
+      const { user } = auth(req, ['admin']);
+      send(res, 200, svc.resolvePasswordReset(user, id, approve));
+    });
+  }
   route('POST', '/api/v1/admin/occurrences', async (req, res) => {
     const { user } = auth(req, ['admin']);
     send(res, 201, svc.registerOccurrence(user, await readBody(req)));
@@ -283,6 +317,7 @@ export function createApp({ dbPath = ':memory:', now = () => new Date() } = {}) 
       missionsDelivered: count("SELECT COUNT(*) AS n FROM missions WHERE status='entregue'"),
       missionsNoOperator: count("SELECT COUNT(*) AS n FROM missions WHERE status='sem_operador'"),
       pendingUsers: count("SELECT COUNT(*) AS n FROM users WHERE status='pendente'"),
+      pendingPasswordResets: count("SELECT COUNT(*) AS n FROM password_reset_requests WHERE status='pendente'"),
       openSupport: count("SELECT COUNT(*) AS n FROM support_threads WHERE status='aberta'"),
       overdueInvoices: count("SELECT COUNT(*) AS n FROM invoices WHERE status='atrasada'"),
     });

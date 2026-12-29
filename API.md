@@ -9,6 +9,9 @@ Valores em **centavos**. Operador só vê o líquido dele; cliente só o total d
 - `POST /auth/login` `{email, password}` → `{token, user}` · `POST /auth/logout`
 - `GET /me` · `GET /me/score` (score, faixa, demonstrativo) · `GET /me/ratings` (avaliação cega)
 - `PATCH /me/presence` (Operador) `{online, lat, lng}` · `GET /me/earnings` (Operador)
+- `POST /me/change-password` `{currentPassword, newPassword}` — qualquer papel (admin incluso); derruba as outras sessões
+- `POST /auth/forgot-password` `{email}` — sem e-mail ainda: pedido cai pro admin aprovar; resposta sempre genérica (não vaza cadastro)
+- Senha temporária (`mustChangePassword: true` no usuário): login entra, mas só `/me`, trocar senha e sair funcionam até trocar (403 `password_change_required` no resto)
 
 ## Missões
 - `POST /missions` (cliente) `{category: premium|loja, km, urgent?, pickup:{address,lat,lng}, dropoff:{...}, stops?, deadlineAt?, obs?}` → preço do servidor + escadinha dispara
@@ -33,6 +36,8 @@ Valores em **centavos**. Operador só vê o líquido dele; cliente só o total d
 
 ## Admin
 - `GET /admin/users?role=&status=` · `POST /admin/users/:id/approve|block|unblock`
+- `POST /admin/users/:id/reset-password` `{newPassword?}` — cliente/Operador; sem `newPassword` gera temporária retornada **uma única vez** (`temporaryPassword`), troca obrigatória no próximo login, sessões antigas caem. Senha de admin não muda por aqui.
+- `GET /admin/password-resets?status=pendente` · `POST /admin/password-resets/:id/approve|reject` — aprovar gera temporária pro admin repassar (ex.: WhatsApp)
 - `POST /admin/occurrences` `{subjectType, subjectId, description, confirmed}` (confirmada pontua)
 - `GET|PATCH /admin/config` (preços, espera, oferta, pausa, vencimento, juros)
 - `GET /admin/dashboard` · `GET /admin/events?entityId=&type=` (registro de tudo)
