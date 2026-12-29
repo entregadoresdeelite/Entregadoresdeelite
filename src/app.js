@@ -13,12 +13,22 @@ export function createApp({ dbPath = ':memory:', now = () => new Date() } = {}) 
   const svc = createServices(db, now);
   const loginAttempts = new Map(); // trava simples anti força-bruta no login
 
+  // CORS: o app (WebView file://) e o desktop chamam a API de outra origem.
+  // Auth é Bearer token (sem cookie), então origem aberta não expõe sessão.
+  const CORS = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
+    'access-control-allow-headers': 'authorization,content-type',
+    'access-control-max-age': '86400',
+  };
+
   function send(res, status, payload) {
     const body = JSON.stringify(payload);
     res.writeHead(status, {
       'content-type': 'application/json; charset=utf-8',
       'x-content-type-options': 'nosniff',
       'cache-control': 'no-store',
+      ...CORS,
     });
     res.end(body);
   }
@@ -312,6 +322,11 @@ export function createApp({ dbPath = ':memory:', now = () => new Date() } = {}) 
 
   const server = createServer(async (req, res) => {
     try {
+      if (req.method === 'OPTIONS') { // preflight do navegador/WebView
+        res.writeHead(204, CORS);
+        res.end();
+        return;
+      }
       const url = new URL(req.url, 'http://localhost');
       for (const r of routes) {
         if (r.method !== req.method) continue;
